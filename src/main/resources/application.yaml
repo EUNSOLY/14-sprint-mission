@@ -82,6 +82,17 @@ discodeit:
       region: ${AWS_S3_REGION:}
       bucket: ${AWS_S3_BUCKET:}
       presigned-url-expiration: ${AWS_S3_PRESIGNED_URL_EXPIRATION:600} # (기본값: 10분)
+  security:
+    admin-username: ${ADMIN_USERNAME}
+    admin-email: ${ADMIN_EMAIL}
+    admin-pwd: ${ADMIN_PWD}
+    remember-me:
+      secret-key: ${REMEMBER_ME_SECRET_KEY}
+  jwt:
+    secret: ${JWT_SECRET_KEY}
+    access-token-expiration-ms: 1800000      # 30분
+    refresh-token-expiration-ms: 604800000   # 7일
+
 
 file:
   path: .uploader

@@ -1,25 +1,31 @@
 package com.sprint.mission.discodeit.service.user;
 
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.sprint.mission.discodeit.common.security.jwt.JwtInformation;
+import com.sprint.mission.discodeit.common.security.jwt.JwtRegistry;
+import com.sprint.mission.discodeit.common.security.jwt.JwtTokenProvider;
+import com.sprint.mission.discodeit.dto.auth.JwtDto;
+import com.sprint.mission.discodeit.dto.auth.UserRoleUpdateRequest;
 import com.sprint.mission.discodeit.dto.binarycontent.BinaryContentCreateRequestDto;
 import com.sprint.mission.discodeit.dto.user.UserCreateRequest;
 import com.sprint.mission.discodeit.dto.user.UserIdRequestDto;
 import com.sprint.mission.discodeit.dto.user.UserUpdateRequest;
 import com.sprint.mission.discodeit.dto.user.data.UserDto;
-import com.sprint.mission.discodeit.dto.userstatus.data.UserStatusDto;
+import com.sprint.mission.discodeit.entity.base.TokenType;
 import com.sprint.mission.discodeit.entity.binarycontent.BinaryContent;
 import com.sprint.mission.discodeit.entity.user.User;
-import com.sprint.mission.discodeit.entity.userstatus.UserStatus;
 import com.sprint.mission.discodeit.exception.user.UserDuplicateEmailException;
 import com.sprint.mission.discodeit.exception.user.UserDuplicateNameException;
+import com.sprint.mission.discodeit.exception.user.UserUnauthorizedException;
 import com.sprint.mission.discodeit.mapper.UserMapper;
-import com.sprint.mission.discodeit.mapper.UserStatusMapper;
 import com.sprint.mission.discodeit.repository.BinaryContentRepository;
 import com.sprint.mission.discodeit.repository.UserRepository;
-import com.sprint.mission.discodeit.repository.UserStatusRepository;
+import com.sprint.mission.discodeit.service.auth.AuthService;
 import com.sprint.mission.discodeit.service.binarycontent.BinaryContentValidator;
 import com.sprint.mission.discodeit.storage.BinaryContentStorage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,13 +39,15 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class BasicUserService implements UserService {
     private final UserRepository userRepository;
-    private final UserStatusRepository userStatusRepository;
     private final BinaryContentRepository binaryContentRepository;
     private final UserValidator userValidator;
     private final BinaryContentValidator binaryContentValidator;
     private final UserMapper userMapper;
-    private final UserStatusMapper userStatusMapper;
     private final BinaryContentStorage binaryContentStorage;
+    private final PasswordEncoder passwordEncoder;
+    private final AuthService authService;
+    private final JwtTokenProvider jwtTokenProvider;
+    private final JwtRegistry jwtRegistry;
 
     @Override
     @Transactional
@@ -48,7 +56,6 @@ public class BasicUserService implements UserService {
             BinaryContentCreateRequestDto profileCreateRequest
     ) {
         boolean hasDuplicateName = userRepository.existsByUsername(requestDto.username());
-
         boolean hasDuplicateEmail = userRepository.existsByEmail(requestDto.email());
 
         // 이름 중복 검증
@@ -62,7 +69,8 @@ public class BasicUserService implements UserService {
             throw new UserDuplicateEmailException(Map.of("요청 이메일", requestDto.username()));
         }
 
-        User savedUser = requestDto.toEntity(); // 저장될 User Entity
+        String encoded = passwordEncoder.encode(requestDto.password());
+        User savedUser = requestDto.toEntity(encoded); // 저장될 User Entity
 
         // 프로필 있으면 생성 후 UUID 반환
         BinaryContent profile = Optional.ofNullable(profileCreateRequest)
@@ -78,9 +86,6 @@ public class BasicUserService implements UserService {
         log.info("사용자 생성");
         userRepository.save(savedUser); // 저장
 
-        UserStatus userStatus = UserStatus.create(savedUser); // User 로그인 일시 핸들러 Entity 생성
-        log.info("사용자 상태 생성");
-        userStatusRepository.save(userStatus); // UserStatus 저장
 
         return savedUser;
     }
@@ -90,7 +95,7 @@ public class BasicUserService implements UserService {
     public UserDto find(UserIdRequestDto requestDto) {
         User currentUser = userValidator.getOrThrow(requestDto.getId());
 
-        return userMapper.toDto(currentUser);
+        return userMapper.toDto(currentUser, authService.isOnline(requestDto.getId()));
     }
 
     @Override
@@ -98,7 +103,7 @@ public class BasicUserService implements UserService {
     public List<UserDto> findAll() {
         List<User> users = userRepository.findAll();
         return users.stream()
-                .map(userMapper::toDto)
+                .map(user -> userMapper.toDto(user, authService.isOnline(user.getId())))
                 .toList();
     }
 
@@ -148,16 +153,13 @@ public class BasicUserService implements UserService {
                     currentUser.updateProfile(binaryContent);
                 });
 
-        return userMapper.toDto(currentUser);
+        return userMapper.toDto(currentUser, authService.isOnline(currentUser.getId()));
     }
 
     @Override
     @Transactional
     public void delete(UserIdRequestDto requestDto) {
         User deleteUser = userValidator.getOrThrow(requestDto.getId());
-
-        log.info("사용자 상태 삭제");
-        userStatusRepository.deleteByUserId(requestDto.getId()); // 로그인 상태 삭제
 
         Optional.ofNullable(deleteUser.getProfile())
                 .ifPresent(binaryContent -> {
@@ -173,12 +175,45 @@ public class BasicUserService implements UserService {
 
     @Override
     @Transactional
-    public UserStatusDto updateUserOnlineStatus(UserIdRequestDto requestDto) {
-        User user = userValidator.getOrThrow(requestDto.getId());
-        UserStatus status = userStatusRepository.findByUserId(user.getId())
-                .orElse(UserStatus.create(user));
-        status.updateLastAccessAt();
-        
-        return userStatusMapper.toDto(status);
+    public UserDto updateUserRole(UserRoleUpdateRequest request) {
+
+        User entity = userValidator.getOrThrow(request.userId());
+
+        entity.updateRole(request.newRole());
+
+        jwtRegistry.invalidateJwtInformationByUserId(entity.getId());
+
+        return userMapper.toDto(entity, authService.isOnline(entity.getId()));
+    }
+
+    @Override
+    @Transactional
+    public JwtDto reissueAccessToken(String refreshToken) {
+        // 1. 레지스트리에 활성 상태인지 확인 (로그아웃·권한 변경·다른 기기 로그인으로 무효화된 토큰 차단)
+        if (!jwtRegistry.hasActiveJwtInformationByRefreshToken(refreshToken)) {
+            throw new UserUnauthorizedException(Map.of("reason", "잘못된 토큰입니다."));
+        }
+
+        // 2. 리프레시 토큰 검증 (서명·만료·타입)
+        JWTClaimsSet claims;
+        try {
+            claims = jwtTokenProvider.getClaims(refreshToken, TokenType.REFRESH_TOKEN);
+        } catch (IllegalArgumentException e) {
+            throw new UserUnauthorizedException(Map.of("reason", e.getMessage()));
+        }
+
+        // 3. 사용자 조회
+        User user = userRepository.findByUsername(claims.getSubject())
+                .orElseThrow(() -> new UserUnauthorizedException(Map.of("reason", "사용자 없음")));
+
+        // 4. 새 액세스 토큰 발급
+        String accessToken = jwtTokenProvider.generateAccessToken(user.getUsername(), user.getRole().name());
+        UserDto userDto = userMapper.toDto(user, true);
+
+        // 5. 레지스트리 정보 교체 및 응답
+        JwtInformation jwtInformation = JwtInformation.of(userDto, accessToken, refreshToken);
+        jwtRegistry.rotateJwtInformation(refreshToken, jwtInformation);
+
+        return new JwtDto(userDto, accessToken);
     }
 }
