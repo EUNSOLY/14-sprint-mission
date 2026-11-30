@@ -1,5 +1,7 @@
-package com.sprint.mission.discodeit.common.security.jwt;
+package com.sprint.mission.discodeit.common.security.handler;
 
+import com.sprint.mission.discodeit.common.security.jwt.JwtRegistry;
+import com.sprint.mission.discodeit.common.security.jwt.JwtTokenProvider;
 import com.sprint.mission.discodeit.entity.base.TokenType;
 import com.sprint.mission.discodeit.repository.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
