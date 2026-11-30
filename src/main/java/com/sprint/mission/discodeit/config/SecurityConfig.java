@@ -3,7 +3,6 @@ package com.sprint.mission.discodeit.config;
 import com.sprint.mission.discodeit.common.security.jwt.JwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -18,7 +17,6 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.core.session.SessionRegistryImpl;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -44,15 +42,10 @@ public class SecurityConfig {
     private final LogoutSuccessHandler httpStatusReturningLogoutSuccessHandler;
     private final AccessDeniedHandler discodeitAccessDeniedHandler;
 
-    @Value("${discodeit.security.remember-me.secret-key}")
-    private String rememberMeKey;
-
 
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
-            SessionRegistry sessionRegistry,
-            UserDetailsService userDetailsService,
             JwtAuthenticationFilter jwtAuthenticationFilter
     ) throws Exception {
 
@@ -62,7 +55,6 @@ public class SecurityConfig {
         );
 
 
-//        http.formLogin(Customizer.withDefaults());
         http.formLogin(login -> login
                 .loginProcessingUrl("/api/auth/login")
                 .successHandler(jwtLoginSuccessHandler)
@@ -80,6 +72,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/csrf-token").permitAll()         // csrf 토큰 발급
                 .requestMatchers(HttpMethod.POST, "/api/users").permitAll()  // 회원가입
                 .requestMatchers("/api/auth/login").permitAll()              // 로그인 요청
+                .requestMatchers("/api/auth/refresh").permitAll()            // 리프레쉬 토큰
                 .requestMatchers("/api/auth/logout").permitAll()             // 로그아웃 요청
                 .requestMatchers("/", "/index.html", "/favicon.ico", "/assets/**").permitAll()        // React 정적 리소스
                 .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()   // Swagger
@@ -96,14 +89,6 @@ public class SecurityConfig {
         // 세션 미사용 (JWT로 매 요청 인증 → STATELESS)
         http.sessionManagement(management -> management
                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-        );
-
-        // 로그인 상태 유지 (세션이 없어도 remember-me 쿠키로 자동 로그인)
-        http.rememberMe(remember -> remember
-                .key(rememberMeKey)                      // 토큰 생성/검증에 쓰는 비밀 키
-                .rememberMeParameter("remember-me")      // 로그인 요청에서 체크 여부를 받을 파라미터 이름
-                .tokenValiditySeconds(86400 * 14)        // 유지 기간 14일 (초 단위)
-                .userDetailsService(userDetailsService)  // 자동 로그인할 때 유저 정보를 조회할 서비스
         );
 
         return http.build();

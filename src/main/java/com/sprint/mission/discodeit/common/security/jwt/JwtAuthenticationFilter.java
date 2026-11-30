@@ -1,6 +1,7 @@
 package com.sprint.mission.discodeit.common.security.jwt;
 
 import com.nimbusds.jwt.JWTClaimsSet;
+import com.sprint.mission.discodeit.entity.base.TokenType;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,7 +17,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.text.ParseException;
 
 @Slf4j
 @Component
@@ -39,24 +39,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = authorizationHeader.substring(7);
 
             try {
-                JWTClaimsSet claims = jwtTokenProvider.getClaims(token);
-                if ("access".equals(claims.getStringClaim("type"))) {
-                    UserDetails userDetails = userDetailsService.loadUserByUsername(claims.getSubject());
-                    UsernamePasswordAuthenticationToken authentication =
-                            new UsernamePasswordAuthenticationToken(
-                                    userDetails,
-                                    null,
-                                    userDetails.getAuthorities()
-                            );
-                    SecurityContextHolder.getContext().setAuthentication(authentication);
-                }
-            } catch (IllegalArgumentException | ParseException | UsernameNotFoundException e) {
+                JWTClaimsSet claims = jwtTokenProvider.getClaims(token, TokenType.ACCESS_TOKEN);
+                UserDetails userDetails = userDetailsService.loadUserByUsername(claims.getSubject());
+                UsernamePasswordAuthenticationToken authentication =
+                        new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
+                SecurityContextHolder.getContext().setAuthentication(authentication);
+                
+            } catch (IllegalArgumentException | UsernameNotFoundException e) {
                 log.debug("JWT 인증 실패: {}", e.getMessage());
                 SecurityContextHolder.clearContext();
             }
 
         }
-        
+
         filterChain.doFilter(request, response);
     }
 }

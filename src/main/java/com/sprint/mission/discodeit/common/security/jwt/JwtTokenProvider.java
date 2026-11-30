@@ -9,6 +9,7 @@ import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jose.crypto.MACVerifier;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import com.sprint.mission.discodeit.entity.base.TokenType;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -51,7 +52,7 @@ public class JwtTokenProvider {
      * @param role     권한 (커스텀 클레임 "role"로 들어감)
      * @return 서명된 JWT 문자열
      */
-    private String generateToken(String username, String role, long expirationMs, String type) {
+    private String generateToken(String username, String role, long expirationMs, TokenType type) {
         try {
             Date now = new Date();
             JWTClaimsSet claims = new JWTClaimsSet.Builder()
@@ -60,7 +61,7 @@ public class JwtTokenProvider {
                     .expirationTime(new Date(now.getTime() + expirationMs))
                     .jwtID(UUID.randomUUID().toString()) // jti: 토큰 고유 ID
                     .claim("role", role) // 커스텀 클레임: 권한
-                    .claim("type", type)
+                    .claim("type", type.name())
                     .build();
 
             // 헤더(알고리즘) + 클레임으로 토큰을 만든 뒤 서명
@@ -73,11 +74,11 @@ public class JwtTokenProvider {
     }
 
     public String generateAccessToken(String username, String role) {
-        return this.generateToken(username, role, accessTokenExpirationMs, "access");
+        return this.generateToken(username, role, accessTokenExpirationMs, TokenType.ACCESS_TOKEN);
     }
 
     public String generateRefreshToken(String username, String role) {
-        return generateToken(username, role, refreshTokenExpirationMs, "refresh");
+        return generateToken(username, role, refreshTokenExpirationMs, TokenType.REFRESH_TOKEN);
     }
 
     /**
@@ -116,13 +117,19 @@ public class JwtTokenProvider {
      *
      * @throws IllegalArgumentException 토큰이 유효하지 않을 때
      */
-    public JWTClaimsSet getClaims(String token) {
+    public JWTClaimsSet getClaims(String token, TokenType tokenType) {
         if (!validateToken(token)) {
             throw new IllegalArgumentException("유효하지 않은 토큰");
         }
 
         try {
-            return SignedJWT.parse(token).getJWTClaimsSet();
+            JWTClaimsSet claims = SignedJWT.parse(token).getJWTClaimsSet();
+
+            if (!tokenType.name().equals(claims.getStringClaim("type"))) {
+                throw new IllegalArgumentException("토큰 타입 불일치");
+            }
+
+            return claims;
         } catch (ParseException e) {
             throw new IllegalArgumentException("토큰 파싱 실패", e);
         }

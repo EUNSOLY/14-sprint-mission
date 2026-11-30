@@ -3,6 +3,7 @@ package com.sprint.mission.discodeit.common.security.jwt;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sprint.mission.discodeit.dto.auth.JwtDto;
 import com.sprint.mission.discodeit.dto.user.data.UserDto;
+import com.sprint.mission.discodeit.entity.base.TokenType;
 import com.sprint.mission.discodeit.service.auth.DiscodietUserDetails;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -36,10 +37,9 @@ public class LoginSuccessHandler implements AuthenticationSuccessHandler {
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");
 
-        ResponseCookie cookie = ResponseCookie.from("REFRESH_TOKEN", refreshToken)
+        ResponseCookie cookie = ResponseCookie.from(TokenType.REFRESH_TOKEN.name(), refreshToken)
                 .httpOnly(true)
                 .path("/")
-                .sameSite("Strict")
                 .build();
 
 
