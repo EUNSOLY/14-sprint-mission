@@ -25,6 +25,7 @@ import org.springframework.security.web.authentication.AuthenticationFailureHand
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.authentication.logout.LogoutHandler;
 import org.springframework.security.web.authentication.logout.LogoutSuccessHandler;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestHandler;
@@ -41,6 +42,7 @@ public class SecurityConfig {
     private final AuthenticationFailureHandler loginFailureHandler;
     private final LogoutSuccessHandler httpStatusReturningLogoutSuccessHandler;
     private final AccessDeniedHandler discodeitAccessDeniedHandler;
+    private final LogoutHandler jwtLogoutHandler;
 
 
     @Bean
@@ -66,6 +68,7 @@ public class SecurityConfig {
         http.logout(logout -> logout
                 .logoutUrl("/api/auth/logout")
                 .logoutSuccessHandler(httpStatusReturningLogoutSuccessHandler)
+                .addLogoutHandler(jwtLogoutHandler)
         );
 
         http.authorizeHttpRequests(auth -> auth
