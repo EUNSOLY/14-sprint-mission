@@ -29,3 +29,6 @@ discodeit:
     admin-pwd: admin1234
     remember-me:
       secret-key: ${REMEMBER_ME_SECRET_KEY:test-remember-me-secret-key}
+  jwt:
+    secret: test-jwt-secret-key-must-be-at-least-32-bytes!!
+    access-token-expiration-ms: 3600000
