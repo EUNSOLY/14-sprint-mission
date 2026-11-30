@@ -90,7 +90,8 @@ discodeit:
       secret-key: ${REMEMBER_ME_SECRET_KEY}
   jwt:
     secret: ${JWT_SECRET_KEY}
-    access-token-expiration-ms: 3600000
+    access-token-expiration-ms: 1800000      # 30분
+    refresh-token-expiration-ms: 604800000   # 7일
 
 
 file:

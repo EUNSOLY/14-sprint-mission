@@ -25,6 +25,7 @@ public class JwtTokenProvider {
     private final JWSSigner signer;             // 토큰 서명용
     private final JWSVerifier verifier;         // 토큰 서명 검증용
     private final long accessTokenExpirationMs; // 액세스 토큰 유효 시간 (ms)
+    private final long refreshTokenExpirationMs;// 리프레쉬 토큰 유효 시간 (ms)
 
     /**
      * 비밀키로 서명 객체와 검증 객체를 만든다.
@@ -32,12 +33,14 @@ public class JwtTokenProvider {
      */
     public JwtTokenProvider(
             @Value("${discodeit.jwt.secret}") String secretKey,
-            @Value("${discodeit.jwt.access-token-expiration-ms}") long accessTokenExpirationMs
+            @Value("${discodeit.jwt.access-token-expiration-ms}") long accessTokenExpirationMs,
+            @Value("${discodeit.jwt.refresh-token-expiration-ms}") long refreshTokenExpirationMs
     ) throws JOSEException {
         byte[] keyBytes = secretKey.getBytes(StandardCharsets.UTF_8);
         this.signer = new MACSigner(keyBytes);
         this.verifier = new MACVerifier(keyBytes);
         this.accessTokenExpirationMs = accessTokenExpirationMs;
+        this.refreshTokenExpirationMs = refreshTokenExpirationMs;
     }
 
 
@@ -48,15 +51,16 @@ public class JwtTokenProvider {
      * @param role     권한 (커스텀 클레임 "role"로 들어감)
      * @return 서명된 JWT 문자열
      */
-    public String generateToken(String username, String role) {
+    private String generateToken(String username, String role, long expirationMs, String type) {
         try {
             Date now = new Date();
             JWTClaimsSet claims = new JWTClaimsSet.Builder()
                     .subject(username)  // sub: 사용자 식별값
                     .issueTime(now)
-                    .expirationTime(new Date(now.getTime() + accessTokenExpirationMs))
+                    .expirationTime(new Date(now.getTime() + expirationMs))
                     .jwtID(UUID.randomUUID().toString()) // jti: 토큰 고유 ID
                     .claim("role", role) // 커스텀 클레임: 권한
+                    .claim("type", type)
                     .build();
 
             // 헤더(알고리즘) + 클레임으로 토큰을 만든 뒤 서명
@@ -66,6 +70,14 @@ public class JwtTokenProvider {
         } catch (JOSEException e) {
             throw new IllegalStateException("토큰 서명 실패", e);
         }
+    }
+
+    public String generateAccessToken(String username, String role) {
+        return this.generateToken(username, role, accessTokenExpirationMs, "access");
+    }
+
+    public String generateRefreshToken(String username, String role) {
+        return generateToken(username, role, refreshTokenExpirationMs, "refresh");
     }
 
     /**

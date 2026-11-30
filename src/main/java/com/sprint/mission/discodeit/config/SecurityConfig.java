@@ -1,6 +1,5 @@
 package com.sprint.mission.discodeit.config;
 
-import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -15,6 +14,7 @@ import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -37,7 +37,7 @@ import org.springframework.security.web.session.HttpSessionEventPublisher;
 @RequiredArgsConstructor
 public class SecurityConfig {
     private final CsrfTokenRequestHandler spaCsrfTokenRequestHandler;
-    private final AuthenticationSuccessHandler loginSuccessHandler;
+    private final AuthenticationSuccessHandler jwtLoginSuccessHandler;
     private final AuthenticationFailureHandler loginFailureHandler;
     private final LogoutSuccessHandler httpStatusReturningLogoutSuccessHandler;
     private final AccessDeniedHandler discodeitAccessDeniedHandler;
@@ -62,7 +62,7 @@ public class SecurityConfig {
 //        http.formLogin(Customizer.withDefaults());
         http.formLogin(login -> login
                 .loginProcessingUrl("/api/auth/login")
-                .successHandler(loginSuccessHandler)
+                .successHandler(jwtLoginSuccessHandler)
                 .failureHandler(loginFailureHandler)
         );
 
@@ -88,15 +88,9 @@ public class SecurityConfig {
                 .accessDeniedHandler(discodeitAccessDeniedHandler)
         );
 
-        // 세션 관리(동일 계정 동시 로그인 방지)
+        // 세션 미사용 (JWT로 매 요청 인증 → STATELESS)
         http.sessionManagement(management -> management
-                .sessionConcurrency(concurrency -> concurrency
-                        .maximumSessions(1)                 // 계정당 세션 최대 1개
-                        .maxSessionsPreventsLogin(false)    // 새 로그인 허용 + 기존 세션 만료 (true: 새 로그인 차단, false(기본값): 기존 세션 만료)
-                        .sessionRegistry(sessionRegistry)   // 유저별 세션을 기록할 저장소
-                        .expiredSessionStrategy(event ->           // 만료된 세션으로 요청이 오면 401 응답
-                                event.getResponse().setStatus(HttpServletResponse.SC_UNAUTHORIZED))
-                )
+                .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
         );
 
         // 로그인 상태 유지 (세션이 없어도 remember-me 쿠키로 자동 로그인)
