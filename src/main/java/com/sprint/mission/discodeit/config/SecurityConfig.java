@@ -72,7 +72,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/csrf-token").permitAll()         // csrf 토큰 발급
                 .requestMatchers(HttpMethod.POST, "/api/users").permitAll()  // 회원가입
                 .requestMatchers("/api/auth/login").permitAll()              // 로그인 요청
-                .requestMatchers("/api/auth/refresh").permitAll()            // 리프레쉬 토큰
+                .requestMatchers("/api/auth/refresh").permitAll()            // 리프레시 토큰
                 .requestMatchers("/api/auth/logout").permitAll()             // 로그아웃 요청
                 .requestMatchers("/", "/index.html", "/favicon.ico", "/assets/**").permitAll()        // React 정적 리소스
                 .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()   // Swagger

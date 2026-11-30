@@ -26,7 +26,7 @@ public class JwtTokenProvider {
     private final JWSSigner signer;             // 토큰 서명용
     private final JWSVerifier verifier;         // 토큰 서명 검증용
     private final long accessTokenExpirationMs; // 액세스 토큰 유효 시간 (ms)
-    private final long refreshTokenExpirationMs;// 리프레쉬 토큰 유효 시간 (ms)
+    private final long refreshTokenExpirationMs;// 리프레시 토큰 유효 시간 (ms)
 
     /**
      * 비밀키로 서명 객체와 검증 객체를 만든다.
@@ -46,10 +46,12 @@ public class JwtTokenProvider {
 
 
     /**
-     * 액세스 토큰 생성
+     * 토큰 생성 (액세스/리프레시 공통)
      *
-     * @param username 토큰 주인 (sub에 들어감)
-     * @param role     권한 (커스텀 클레임 "role"로 들어감)
+     * @param username     토큰 주인 (sub에 들어감)
+     * @param role         권한 (커스텀 클레임 "role"로 들어감)
+     * @param expirationMs 유효 시간 (ms)
+     * @param type         토큰 종류 (커스텀 클레임 "type"으로 들어감)
      * @return 서명된 JWT 문자열
      */
     private String generateToken(String username, String role, long expirationMs, TokenType type) {
@@ -61,7 +63,7 @@ public class JwtTokenProvider {
                     .expirationTime(new Date(now.getTime() + expirationMs))
                     .jwtID(UUID.randomUUID().toString()) // jti: 토큰 고유 ID
                     .claim("role", role) // 커스텀 클레임: 권한
-                    .claim("type", type.name())
+                    .claim("type", type.name()) // 커스텀 클레임: 토큰 종류 (access/refresh 구분)
                     .build();
 
             // 헤더(알고리즘) + 클레임으로 토큰을 만든 뒤 서명
@@ -113,12 +115,14 @@ public class JwtTokenProvider {
     }
 
     /**
-     * 토큰 검증 후 클레임(내용) 반환
+     * 토큰 검증(서명·만료·타입) 후 클레임(내용) 반환
      *
-     * @throws IllegalArgumentException 토큰이 유효하지 않을 때
+     * @param token     검증할 토큰
+     * @param tokenType 기대하는 토큰 종류
+     * @throws IllegalArgumentException 토큰이 유효하지 않거나 타입이 다를 때
      */
     public JWTClaimsSet getClaims(String token, TokenType tokenType) {
-        if (!validateToken(token)) {
+        if (!this.validateToken(token)) {
             throw new IllegalArgumentException("유효하지 않은 토큰");
         }
 

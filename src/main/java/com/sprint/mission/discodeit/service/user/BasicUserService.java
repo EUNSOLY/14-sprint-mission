@@ -189,31 +189,31 @@ public class BasicUserService implements UserService {
     @Override
     @Transactional
     public JwtDto reissueAccessToken(String refreshToken) {
+        // 1. 레지스트리에 활성 상태인지 확인 (로그아웃·권한 변경·다른 기기 로그인으로 무효화된 토큰 차단)
         if (!jwtRegistry.hasActiveJwtInformationByRefreshToken(refreshToken)) {
             throw new UserUnauthorizedException(Map.of("reason", "잘못된 토큰입니다."));
         }
 
+        // 2. 리프레시 토큰 검증 (서명·만료·타입)
         JWTClaimsSet claims;
-        // 1. 리프레시 토큰 검증
         try {
             claims = jwtTokenProvider.getClaims(refreshToken, TokenType.REFRESH_TOKEN);
         } catch (IllegalArgumentException e) {
             throw new UserUnauthorizedException(Map.of("reason", e.getMessage()));
         }
 
-        // 2. 사용자 조회
+        // 3. 사용자 조회
         User user = userRepository.findByUsername(claims.getSubject())
                 .orElseThrow(() -> new UserUnauthorizedException(Map.of("reason", "사용자 없음")));
 
-        // 3. 새 액세스 토큰 발급
+        // 4. 새 액세스 토큰 발급
         String accessToken = jwtTokenProvider.generateAccessToken(user.getUsername(), user.getRole().name());
-
         UserDto userDto = userMapper.toDto(user, true);
 
-        // 4. 응답 및 토큰 메모리 저장
+        // 5. 레지스트리 정보 교체 및 응답
         JwtInformation jwtInformation = JwtInformation.of(userDto, accessToken, refreshToken);
         jwtRegistry.rotateJwtInformation(refreshToken, jwtInformation);
 
-        return new JwtDto(userMapper.toDto(user, true), accessToken);
+        return new JwtDto(userDto, accessToken);
     }
 }

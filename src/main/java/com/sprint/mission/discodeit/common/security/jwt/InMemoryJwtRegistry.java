@@ -52,7 +52,7 @@ public class InMemoryJwtRegistry implements JwtRegistry {
     }
 
     /**
-     * 해당 사용자의 모든 토큰 정보 삭제 (로그아웃 등)
+     * 해당 사용자의 모든 토큰 정보 삭제 (로그아웃, 권한 변경 시)
      */
     @Override
     public void invalidateJwtInformationByUserId(UUID userId) {
@@ -93,7 +93,7 @@ public class InMemoryJwtRegistry implements JwtRegistry {
 
     /**
      * 토큰 재발급 시 로테이션
-     * 사용한 리프레시 토큰 정보를 지우고 새 정보로 교체 → 같은 리프레시 토큰 재사용 불가
+     * 리프레시 토큰이 일치하는 기존 정보를 새 정보로 교체 (재발급된 액세스 토큰 반영)
      * 호출 전에 hasActiveJwtInformationByRefreshToken으로 존재 여부를 먼저 확인할 것
      */
     @Override

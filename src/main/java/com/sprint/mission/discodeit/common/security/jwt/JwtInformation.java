@@ -18,10 +18,6 @@ public record JwtInformation(
         return new JwtInformation(user, accessToken, refreshToken);
     }
 
-    public void rotate(String accessToken, String refreshToken) {
-
-    }
-
     public UUID getId() {
         return userDto.id();
     }
