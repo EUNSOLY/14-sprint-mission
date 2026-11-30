@@ -1,6 +1,8 @@
 package com.sprint.mission.discodeit.service.user;
 
 import com.nimbusds.jwt.JWTClaimsSet;
+import com.sprint.mission.discodeit.common.security.jwt.JwtInformation;
+import com.sprint.mission.discodeit.common.security.jwt.JwtRegistry;
 import com.sprint.mission.discodeit.common.security.jwt.JwtTokenProvider;
 import com.sprint.mission.discodeit.dto.auth.JwtDto;
 import com.sprint.mission.discodeit.dto.auth.UserRoleUpdateRequest;
@@ -45,6 +47,7 @@ public class BasicUserService implements UserService {
     private final PasswordEncoder passwordEncoder;
     private final AuthService authService;
     private final JwtTokenProvider jwtTokenProvider;
+    private final JwtRegistry jwtRegistry;
 
     @Override
     @Transactional
@@ -178,12 +181,18 @@ public class BasicUserService implements UserService {
 
         entity.updateRole(request.newRole());
 
+        jwtRegistry.invalidateJwtInformationByUserId(entity.getId());
+
         return userMapper.toDto(entity, authService.isOnline(entity.getId()));
     }
 
     @Override
     @Transactional
     public JwtDto reissueAccessToken(String refreshToken) {
+        if (!jwtRegistry.hasActiveJwtInformationByRefreshToken(refreshToken)) {
+            throw new UserUnauthorizedException(Map.of("reason", "잘못된 토큰입니다."));
+        }
+
         JWTClaimsSet claims;
         // 1. 리프레시 토큰 검증
         try {
@@ -199,7 +208,12 @@ public class BasicUserService implements UserService {
         // 3. 새 액세스 토큰 발급
         String accessToken = jwtTokenProvider.generateAccessToken(user.getUsername(), user.getRole().name());
 
-        // 4. 응답
+        UserDto userDto = userMapper.toDto(user, true);
+
+        // 4. 응답 및 토큰 메모리 저장
+        JwtInformation jwtInformation = JwtInformation.of(userDto, accessToken, refreshToken);
+        jwtRegistry.rotateJwtInformation(refreshToken, jwtInformation);
+
         return new JwtDto(userMapper.toDto(user, true), accessToken);
     }
 }

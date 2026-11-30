@@ -25,14 +25,18 @@ public class LoginSuccessHandler implements AuthenticationSuccessHandler {
     private final JwtTokenProvider jwtTokenProvider;
     private final ObjectMapper objectMapper;
     private final long refreshTokenExpirationMs;
+    private final JwtRegistry jwtRegistry;
+
 
     public LoginSuccessHandler(
             JwtTokenProvider jwtTokenProvider,
             ObjectMapper objectMapper,
+            JwtRegistry jwtRegistry,
             @Value("${discodeit.jwt.refresh-token-expiration-ms}") long refreshTokenExpirationMs
     ) {
         this.jwtTokenProvider = jwtTokenProvider;
         this.objectMapper = objectMapper;
+        this.jwtRegistry = jwtRegistry;
         this.refreshTokenExpirationMs = refreshTokenExpirationMs;
     }
 
@@ -56,6 +60,8 @@ public class LoginSuccessHandler implements AuthenticationSuccessHandler {
                 .maxAge(Duration.ofMillis(refreshTokenExpirationMs))
                 .build();
 
+        JwtInformation jwtInformation = JwtInformation.of(userDto, accessToken, refreshToken);
+        jwtRegistry.registerJwtInformation(jwtInformation);
 
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
         JwtDto jwtDto = new JwtDto(userDto, accessToken);

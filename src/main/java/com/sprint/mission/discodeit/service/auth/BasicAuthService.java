@@ -1,7 +1,7 @@
 package com.sprint.mission.discodeit.service.auth;
 
+import com.sprint.mission.discodeit.common.security.jwt.JwtRegistry;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;
@@ -10,12 +10,11 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class BasicAuthService implements AuthService {
 
-    private final SessionRegistry sessionRegistry;
+    private final JwtRegistry jwtRegistry;
 
     @Override
     public boolean isOnline(UUID userId) {
-        return sessionRegistry.getAllPrincipals().stream()
-                .filter(object -> object instanceof DiscodietUserDetails d && d.getUserDto().id().equals(userId))
-                .anyMatch(object -> !sessionRegistry.getAllSessions(object, false).isEmpty());
+        return jwtRegistry.hasActiveJwtInformationByUserId(userId);
+
     }
 }
