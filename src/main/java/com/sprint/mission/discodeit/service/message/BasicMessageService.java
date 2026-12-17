@@ -12,6 +12,8 @@ import com.sprint.mission.discodeit.entity.binarycontent.BinaryContent;
 import com.sprint.mission.discodeit.entity.channel.Channel;
 import com.sprint.mission.discodeit.entity.message.Message;
 import com.sprint.mission.discodeit.entity.user.User;
+import com.sprint.mission.discodeit.event.BinaryContentCreatedEvent;
+import com.sprint.mission.discodeit.event.BinaryContentEventPublisher;
 import com.sprint.mission.discodeit.exception.message.MessageNotFoundException;
 import com.sprint.mission.discodeit.mapper.MessageMapper;
 import com.sprint.mission.discodeit.mapper.PageResponseMapper;
@@ -44,6 +46,7 @@ public class BasicMessageService implements MessageService {
     private final UserValidator userValidator;
     private final MessageMapper messageMapper;
     private final PageResponseMapper pageResponseMapper;
+    private final BinaryContentEventPublisher binaryContentEventPublisher;
 
 
     @Override
@@ -60,13 +63,14 @@ public class BasicMessageService implements MessageService {
         List<BinaryContent> contents = Optional.ofNullable(messageContentCreateRequests)
                 .filter(list -> !list.isEmpty())
                 .map(messageBinaryContents ->
-                        messageBinaryContents.stream().map(messageBinaryContent -> {
-                            BinaryContent binaryContent = messageBinaryContent.toEntity();
-                            BinaryContent savedContent = binaryContentRepository.save(binaryContent);
-                            binaryContentStorage.put(savedContent.getId(), messageBinaryContent.bytes());
-                            log.info("메세지 파일 저장");
-                            return savedContent;
-                        }).toList()
+                                messageBinaryContents.stream().map(messageBinaryContent -> {
+                                    BinaryContent binaryContent = messageBinaryContent.toEntity();
+                                    BinaryContent savedContent = binaryContentRepository.save(binaryContent);
+//                            binaryContentStorage.put(savedContent.getId(), messageBinaryContent.bytes());
+                                    binaryContentEventPublisher.publish(new BinaryContentCreatedEvent(savedContent.getId(), messageBinaryContent.bytes()));
+                                    log.info("메세지 파일 저장");
+                                    return savedContent;
+                                }).toList()
                 )
                 .orElse(Collections.emptyList());
 

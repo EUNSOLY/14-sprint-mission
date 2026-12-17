@@ -13,6 +13,8 @@ import com.sprint.mission.discodeit.dto.user.data.UserDto;
 import com.sprint.mission.discodeit.entity.base.TokenType;
 import com.sprint.mission.discodeit.entity.binarycontent.BinaryContent;
 import com.sprint.mission.discodeit.entity.user.User;
+import com.sprint.mission.discodeit.event.BinaryContentCreatedEvent;
+import com.sprint.mission.discodeit.event.BinaryContentEventPublisher;
 import com.sprint.mission.discodeit.exception.user.UserDuplicateEmailException;
 import com.sprint.mission.discodeit.exception.user.UserDuplicateNameException;
 import com.sprint.mission.discodeit.exception.user.UserUnauthorizedException;
@@ -47,6 +49,7 @@ public class BasicUserService implements UserService {
     private final AuthService authService;
     private final JwtTokenProvider jwtTokenProvider;
     private final JwtRegistry jwtRegistry;
+    private final BinaryContentEventPublisher binaryContentEventPublisher;
 
     @Override
     @Transactional
@@ -77,7 +80,8 @@ public class BasicUserService implements UserService {
                     log.info("프로필 생성");
                     BinaryContent binaryContent = profileRequest.toEntity();
                     BinaryContent savedContent = binaryContentRepository.save(binaryContent);
-                    binaryContentStorage.put(savedContent.getId(), profileRequest.bytes());
+//                    binaryContentStorage.put(savedContent.getId(), profileRequest.bytes())
+                    binaryContentEventPublisher.publish(new BinaryContentCreatedEvent(savedContent.getId(), profileRequest.bytes()));
                     return savedContent;
                 }).orElse(null);
 
@@ -128,7 +132,7 @@ public class BasicUserService implements UserService {
             log.warn("사용자 수정 실패 : 중복 이메일");
             throw new UserDuplicateEmailException(Map.of("요청 이메일", userUpdateRequest.newEmail()));
         }
-        
+
         String encoded = passwordEncoder.encode(userUpdateRequest.newPassword());
         currentUser.update(userUpdateRequest.newUsername(), userUpdateRequest.newEmail(), encoded);
 
@@ -148,7 +152,8 @@ public class BasicUserService implements UserService {
                     log.info("사용자 수정 - 신규 프로필 이미지 생성");
                     BinaryContent binaryContent = profileCommand.toEntity();
                     binaryContentRepository.save(binaryContent);
-                    binaryContentStorage.put(binaryContent.getId(), profileCommand.bytes());
+                    binaryContentEventPublisher.publish(new BinaryContentCreatedEvent(binaryContent.getId(), profileCommand.bytes()));
+//                    binaryContentStorage.put(binaryContent.getId(), profileCommand.bytes());
 
                     currentUser.updateProfile(binaryContent);
                 });

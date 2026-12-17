@@ -18,4 +18,8 @@ public interface BinaryContentService {
     void delete(BinaryContentIdRequestDto requestDto);
 
     ResponseEntity<?> findFile(UUID fileId);
+
+    void markAsSuccess(UUID binaryContentId);
+
+    void markAsFailed(UUID binaryContentId);
 }
