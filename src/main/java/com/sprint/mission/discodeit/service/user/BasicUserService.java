@@ -128,8 +128,9 @@ public class BasicUserService implements UserService {
             log.warn("사용자 수정 실패 : 중복 이메일");
             throw new UserDuplicateEmailException(Map.of("요청 이메일", userUpdateRequest.newEmail()));
         }
-
-        currentUser.update(userUpdateRequest.newUsername(), userUpdateRequest.newEmail(), userUpdateRequest.newPassword());
+        
+        String encoded = passwordEncoder.encode(userUpdateRequest.newPassword());
+        currentUser.update(userUpdateRequest.newUsername(), userUpdateRequest.newEmail(), encoded);
 
         // 새로운 프로필 데이터가 들어오면 기존 프로필 데이터 삭제 -> 신규 프로필 저장 -> User 엔티티 연계
         Optional.ofNullable(profileCreateRequest)
@@ -212,7 +213,7 @@ public class BasicUserService implements UserService {
 
         // 5. 레지스트리 정보 교체 및 응답
         JwtInformation jwtInformation = JwtInformation.of(userDto, accessToken, newRefreshToken);
-        jwtRegistry.rotateJwtInformation(newRefreshToken, jwtInformation);
+        jwtRegistry.rotateJwtInformation(refreshToken, jwtInformation);
 
 
         return JwtInformation.of(userDto, accessToken, newRefreshToken);
