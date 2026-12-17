@@ -10,7 +10,7 @@ RUN ./gradlew build
 
 # 빌드 시 받을 매개변수 (프로젝트 정보 - build.gradle이랑 동일해야함)
 ARG PROJECT_NAME=discodeit
-ARG PROJECT_VERSION=1.2-M8
+ARG PROJECT_VERSION=2.2-M11
 ARG JVM_OPTS=""
 
 # 실행 시 사용 될 매개 변수
