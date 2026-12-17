@@ -16,9 +16,12 @@ CREATE TABLE public.binary_contents
     created_at   timestamptz  NOT NULL,
     file_name    varchar(255) NOT NULL,
     size         bigint       NOT NULL,
+    updated_at timestamp with time zone,
 --     bytes        bytea        NOT NULL,
     content_type varchar(100) NOT NULL,
+    status       varchar(20)  NOT NULL,
     CONSTRAINT binary_contents_pk PRIMARY KEY (id)
+
 );
 
 CREATE TABLE public.users
@@ -30,7 +33,7 @@ CREATE TABLE public.users
     email      varchar(100) NOT NULL UNIQUE,
     "password" varchar(60)  NOT NULL,
     profile_id uuid UNIQUE,
-    role varchar(20) NOT NULL
+    role varchar(20) NOT NULL,
     CONSTRAINT users_pk PRIMARY KEY (id),
     CONSTRAINT profile_pk FOREIGN KEY (profile_id) REFERENCES binary_contents (id) ON DELETE SET NULL
 );
