@@ -9,7 +9,7 @@ public interface JwtRegistry {
 
     boolean hasActiveJwtInformationByUserId(UUID userId);
 
-    boolean hasActiveJwtInformationByAccessToken(String accessToken);
+    boolean hasActiveJwtInformationByAccessToken(UUID userId, String accessToken);
 
     boolean hasActiveJwtInformationByRefreshToken(String refreshToken);
 

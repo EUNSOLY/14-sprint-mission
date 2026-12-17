@@ -23,6 +23,8 @@ public class InMemoryJwtRegistry implements JwtRegistry {
 
     // 여러 요청(스레드)이 동시에 접근하므로 ConcurrentHashMap 사용
     private final Map<UUID, Queue<JwtInformation>> origin = new ConcurrentHashMap<>();
+
+
     // 사용자당 최대 동시 로그인 수
     private final int maxActiveJwtCount = 1;
     private final JwtTokenProvider jwtTokenProvider;
@@ -75,9 +77,9 @@ public class InMemoryJwtRegistry implements JwtRegistry {
      * 서명/만료 검증은 JwtTokenProvider 담당, 여기선 등록 여부만 확인
      */
     @Override
-    public boolean hasActiveJwtInformationByAccessToken(String accessToken) {
-        return origin.values().stream()
-                .flatMap(Queue::stream)
+    public boolean hasActiveJwtInformationByAccessToken(UUID userId, String accessToken) {
+        Queue<JwtInformation> queue = origin.get(userId);
+        return queue != null && queue.stream()
                 .anyMatch(info -> info.accessToken().equals(accessToken));
     }
 
