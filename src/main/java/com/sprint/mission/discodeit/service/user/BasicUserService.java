@@ -4,7 +4,6 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.sprint.mission.discodeit.common.security.jwt.JwtInformation;
 import com.sprint.mission.discodeit.common.security.jwt.JwtRegistry;
 import com.sprint.mission.discodeit.common.security.jwt.JwtTokenProvider;
-import com.sprint.mission.discodeit.dto.auth.JwtDto;
 import com.sprint.mission.discodeit.dto.auth.UserRoleUpdateRequest;
 import com.sprint.mission.discodeit.dto.binarycontent.BinaryContentCreateRequestDto;
 import com.sprint.mission.discodeit.dto.user.UserCreateRequest;
@@ -188,7 +187,7 @@ public class BasicUserService implements UserService {
 
     @Override
     @Transactional
-    public JwtDto reissueAccessToken(String refreshToken) {
+    public JwtInformation reissueAccessToken(String refreshToken) {
         // 1. 레지스트리에 활성 상태인지 확인 (로그아웃·권한 변경·다른 기기 로그인으로 무효화된 토큰 차단)
         if (!jwtRegistry.hasActiveJwtInformationByRefreshToken(refreshToken)) {
             throw new UserUnauthorizedException(Map.of("reason", "잘못된 토큰입니다."));
@@ -208,12 +207,14 @@ public class BasicUserService implements UserService {
 
         // 4. 새 액세스 토큰 발급
         String accessToken = jwtTokenProvider.generateAccessToken(user.getUsername(), user.getRole().name());
+        String newRefreshToken = jwtTokenProvider.generateRefreshToken(user.getUsername(), user.getRole().name());
         UserDto userDto = userMapper.toDto(user, true);
 
         // 5. 레지스트리 정보 교체 및 응답
-        JwtInformation jwtInformation = JwtInformation.of(userDto, accessToken, refreshToken);
-        jwtRegistry.rotateJwtInformation(refreshToken, jwtInformation);
+        JwtInformation jwtInformation = JwtInformation.of(userDto, accessToken, newRefreshToken);
+        jwtRegistry.rotateJwtInformation(newRefreshToken, jwtInformation);
 
-        return new JwtDto(userDto, accessToken);
+
+        return JwtInformation.of(userDto, accessToken, newRefreshToken);
     }
 }

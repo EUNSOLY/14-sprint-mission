@@ -1,5 +1,6 @@
 package com.sprint.mission.discodeit.common.security.handler;
 
+import com.sprint.mission.discodeit.common.security.jwt.CookieProvider;
 import com.sprint.mission.discodeit.common.security.jwt.JwtRegistry;
 import com.sprint.mission.discodeit.common.security.jwt.JwtTokenProvider;
 import com.sprint.mission.discodeit.entity.base.TokenType;
@@ -22,6 +23,7 @@ public class JwtLogoutHandler implements LogoutHandler {
     private final JwtRegistry jwtRegistry;
     private final JwtTokenProvider jwtTokenProvider;
     private final UserRepository userRepository;
+    private final CookieProvider cookieProvider;
 
     @Override
     public void logout(HttpServletRequest request, HttpServletResponse response, Authentication authentication) {
@@ -40,11 +42,8 @@ public class JwtLogoutHandler implements LogoutHandler {
                     });
         }
 
-        ResponseCookie cookie = ResponseCookie.from(TokenType.REFRESH_TOKEN.name(), "")
-                .httpOnly(true)
-                .path("/")
-                .maxAge(0) // 즉시 만료
-                .build();
+
+        ResponseCookie cookie = cookieProvider.clearRefreshCookie();
 
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
     }

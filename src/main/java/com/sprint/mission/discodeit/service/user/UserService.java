@@ -1,6 +1,6 @@
 package com.sprint.mission.discodeit.service.user;
 
-import com.sprint.mission.discodeit.dto.auth.JwtDto;
+import com.sprint.mission.discodeit.common.security.jwt.JwtInformation;
 import com.sprint.mission.discodeit.dto.auth.UserRoleUpdateRequest;
 import com.sprint.mission.discodeit.dto.binarycontent.BinaryContentCreateRequestDto;
 import com.sprint.mission.discodeit.dto.user.UserCreateRequest;
@@ -30,5 +30,5 @@ public interface UserService {
 
     UserDto updateUserRole(UserRoleUpdateRequest request);
 
-    JwtDto reissueAccessToken(String refreshToken);
+    JwtInformation reissueAccessToken(String refreshToken);
 }

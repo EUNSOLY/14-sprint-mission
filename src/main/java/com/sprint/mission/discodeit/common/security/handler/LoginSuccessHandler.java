@@ -1,17 +1,17 @@
 package com.sprint.mission.discodeit.common.security.handler;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sprint.mission.discodeit.common.security.jwt.CookieProvider;
 import com.sprint.mission.discodeit.common.security.jwt.JwtInformation;
 import com.sprint.mission.discodeit.common.security.jwt.JwtRegistry;
 import com.sprint.mission.discodeit.common.security.jwt.JwtTokenProvider;
 import com.sprint.mission.discodeit.dto.auth.JwtDto;
 import com.sprint.mission.discodeit.dto.user.data.UserDto;
-import com.sprint.mission.discodeit.entity.base.TokenType;
 import com.sprint.mission.discodeit.service.auth.DiscodietUserDetails;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.beans.factory.annotation.Value;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseCookie;
@@ -20,28 +20,15 @@ import org.springframework.security.web.authentication.AuthenticationSuccessHand
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
-import java.time.Duration;
 
 @Component
+@RequiredArgsConstructor
 public class LoginSuccessHandler implements AuthenticationSuccessHandler {
 
     private final JwtTokenProvider jwtTokenProvider;
     private final ObjectMapper objectMapper;
-    private final long refreshTokenExpirationMs;
     private final JwtRegistry jwtRegistry;
-
-
-    public LoginSuccessHandler(
-            JwtTokenProvider jwtTokenProvider,
-            ObjectMapper objectMapper,
-            JwtRegistry jwtRegistry,
-            @Value("${discodeit.jwt.refresh-token-expiration-ms}") long refreshTokenExpirationMs
-    ) {
-        this.jwtTokenProvider = jwtTokenProvider;
-        this.objectMapper = objectMapper;
-        this.jwtRegistry = jwtRegistry;
-        this.refreshTokenExpirationMs = refreshTokenExpirationMs;
-    }
+    private final CookieProvider cookieProvider;
 
 
     @Override
@@ -57,11 +44,7 @@ public class LoginSuccessHandler implements AuthenticationSuccessHandler {
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");
 
-        ResponseCookie cookie = ResponseCookie.from(TokenType.REFRESH_TOKEN.name(), refreshToken)
-                .httpOnly(true)
-                .path("/")
-                .maxAge(Duration.ofMillis(refreshTokenExpirationMs))
-                .build();
+        ResponseCookie cookie = cookieProvider.createRefreshCookie(refreshToken);
 
         JwtInformation jwtInformation = JwtInformation.of(userDto, accessToken, refreshToken);
         jwtRegistry.registerJwtInformation(jwtInformation);
